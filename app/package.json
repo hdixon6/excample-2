@@ -1,0 +1,19 @@
+{
+  "name": "devops-bookmarks",
+  "version": "1.0.0",
+  "description": "A simple bookmark manager for learning Docker containerisation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "jest --verbose",
+    "test:ci": "jest --ci --forceExit"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "redis": "^4.6.12"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

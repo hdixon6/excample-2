@@ -1,0 +1,29 @@
+# =============================================================
+# Docker Compose — Production Override (SOLUTION)
+# =============================================================
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# This demonstrates environment promotion: the SAME image
+# travels through environments, only configuration changes.
+# =============================================================
+
+services:
+  app:
+    environment:
+      - NODE_ENV=production
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+
+  redis:
+    restart: unless-stopped
+    ports: []                  # Don't expose Redis externally in production
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.25'

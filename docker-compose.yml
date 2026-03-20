@@ -1,0 +1,45 @@
+# =============================================================
+# Docker Compose — DevOps Bookmarks
+# =============================================================
+# This file defines the ENTIRE application stack as code.
+# Two services, one network, one volume — all declarative.
+#
+# Usage:
+#   docker compose up          (start in foreground)
+#   docker compose up -d       (start in background)
+#   docker compose down        (stop and remove containers)
+#   docker compose down -v     (stop and remove containers AND volumes)
+# =============================================================
+
+services:
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - NODE_ENV=development
+    depends_on:
+      - redis
+    networks:
+      - bookmarks-net
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - bookmarks-net
+    command: redis-server --appendonly yes
+
+networks:
+  bookmarks-net:
+    driver: bridge
+
+volumes:
+  redis-data:

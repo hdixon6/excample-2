@@ -1,0 +1,56 @@
+# =============================================================
+# Dockerfile — DevOps Bookmarks (Optimised)
+# =============================================================
+# This is the SOLUTION Dockerfile, demonstrating best practices:
+#
+#   1. Use a specific, slim base image (smaller attack surface)
+#   2. Copy dependency files first (better layer caching)
+#   3. Install production dependencies only
+#   4. Use a multi-stage build (smaller final image)
+#   5. Run as a non-root user (security)
+#   6. Set appropriate metadata
+# =============================================================
+
+# ---------- Stage 1: Install dependencies ----------
+FROM node:20-alpine AS deps
+
+WORKDIR /app
+
+# Copy ONLY dependency files first — this layer is cached
+# unless package.json or package-lock.json change
+COPY package*.json ./
+
+# Install production dependencies only (no devDependencies)
+RUN npm ci --omit=dev
+
+# ---------- Stage 2: Production image ----------
+FROM node:20-alpine AS production
+
+# Add metadata labels (OCI standard)
+LABEL org.opencontainers.image.title="DevOps Bookmarks"
+LABEL org.opencontainers.image.description="A containerised bookmark manager for learning Docker"
+LABEL org.opencontainers.image.source="https://github.com/bpp-sot/l7se-devops-docker-deep-dive"
+
+WORKDIR /app
+
+# Create a non-root user for security
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+# Copy dependencies from the build stage
+COPY --from=deps /app/node_modules ./node_modules
+
+# Copy application code
+COPY server.js ./
+COPY public/ ./public/
+
+# Set environment defaults
+ENV NODE_ENV=production
+ENV PORT=3000
+
+# Switch to non-root user
+USER appuser
+
+EXPOSE 3000
+
+# Use exec form for proper signal handling
+CMD ["node", "server.js"]

@@ -1,0 +1,87 @@
+# =============================================================
+# CI Pipeline — DevOps Bookmarks
+# =============================================================
+# This workflow:
+#   1. Runs unit tests
+#   2. Builds the Docker image
+#   3. Starts the full stack with Docker Compose
+#   4. Runs a health check against the live application
+#   5. Tears everything down
+# =============================================================
+
+name: CI — Build and Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Run Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm run test:ci
+
+  build-and-integration:
+    name: Build Image & Integration Test
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker compose build
+
+      - name: Start application stack
+        run: docker compose up -d
+
+      - name: Wait for services to be ready
+        run: |
+          echo "Waiting for application to start..."
+          for i in $(seq 1 30); do
+            if curl -s http://localhost:3000/api/health | grep -q '"status":"healthy"'; then
+              echo "Application is healthy!"
+              exit 0
+            fi
+            echo "Attempt $i/30 — waiting..."
+            sleep 2
+          done
+          echo "Application failed to become healthy"
+          docker compose logs
+          exit 1
+
+      - name: Run integration checks
+        run: |
+          echo "--- Health Check ---"
+          curl -s http://localhost:3000/api/health | jq .
+
+          echo "--- Add a test bookmark ---"
+          curl -s -X POST http://localhost:3000/api/bookmarks \
+            -H "Content-Type: application/json" \
+            -d '{"title":"Docker Docs","url":"https://docs.docker.com","tags":["docker","reference"]}' | jq .
+
+          echo "--- Retrieve bookmarks ---"
+          curl -s http://localhost:3000/api/bookmarks | jq .
+
+          echo "--- Check stats ---"
+          curl -s http://localhost:3000/api/stats | jq .
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
